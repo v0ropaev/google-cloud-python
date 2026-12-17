@@ -793,6 +793,36 @@ def test_client_veneer_data_client_initialized():
     assert client._veneer_data_client is already
 
 
+def test_close_without_data_client():
+    client = _make_client(project=PROJECT, credentials=_make_credentials())
+    with mock.patch("google.cloud.bigtable.data.BigtableDataClient") as factory:
+        client.close()
+    factory.assert_not_called()
+
+
+def test_close_releases_data_client_once():
+    client = _make_client(project=PROJECT, credentials=_make_credentials())
+    with mock.patch("google.cloud.bigtable.data.BigtableDataClient") as factory:
+        data_client = client._veneer_data_client
+        client.close()
+        client.close()
+
+    factory.assert_called_once()
+    data_client.close.assert_called_once_with()
+
+
+def test_close_releases_http_transport_when_data_client_close_fails():
+    client = _make_client(project=PROJECT, credentials=_make_credentials())
+    client._http_internal = mock.Mock()
+    client._table_data_client = mock.Mock()
+    client._table_data_client.close.side_effect = RuntimeError("close failed")
+
+    with pytest.raises(RuntimeError, match="close failed"):
+        client.close()
+
+    client._http_internal.close.assert_called_once_with()
+
+
 def test_client_veneer_data_client_metrics_exporter_credential_scopes():
     """
     The legacy client pins service account credentials to bigtable-only scopes.

@@ -258,6 +258,15 @@ class Client(ClientWithProject):
             client_options=client_options,
         )
 
+    def close(self):
+        """Close the data client and HTTP transport if they were initialized."""
+        try:
+            if self._table_data_client is not None:
+                self._table_data_client.close()
+                self._table_data_client = None
+        finally:
+            super().close()
+
     def _get_scopes(self):
         """Get the scopes corresponding to admin / read-only state.
 
